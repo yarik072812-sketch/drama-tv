@@ -1,0 +1,1108 @@
+/* ==============================
+   Drama TV — VIDAA TV Styles
+   Optimized for 10ft UI, TV remote navigation
+   ============================== */
+
+:root {
+  --bg-primary: #0a0a0f;
+  --bg-secondary: #141420;
+  --bg-card: #1a1a2e;
+  --bg-card-hover: #252540;
+  --accent: #e50914;
+  --accent-glow: #ff2d38;
+  --text-primary: #ffffff;
+  --text-secondary: #b0b0c0;
+  --text-muted: #707080;
+  --focus-ring: #e50914;
+  --radius: 12px;
+  --transition: 0.25s ease;
+  --card-width: 180px;
+  --card-height: 280px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', 'Roboto', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+  cursor: none; /* Hide cursor on TV */
+}
+
+/* Show cursor for debugging on PC */
+body.debug {
+  cursor: default;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==============================
+   HEADER
+   ============================== */
+#header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 40px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.9) 0%, transparent 100%);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+}
+
+.logo {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--accent);
+  text-shadow: 0 0 20px rgba(229, 9, 20, 0.5);
+}
+
+.header-nav {
+  display: flex;
+  gap: 12px;
+}
+
+.nav-btn {
+  background: transparent;
+  border: 2px solid transparent;
+  color: var(--text-secondary);
+  font-size: 20px;
+  padding: 10px 24px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+}
+
+.nav-btn:hover,
+.nav-btn.focused {
+  color: var(--text-primary);
+  border-color: var(--focus-ring);
+  background: rgba(229, 9, 20, 0.15);
+  box-shadow: 0 0 15px rgba(229, 9, 20, 0.3);
+}
+
+.nav-btn.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ==============================
+   SCREENS
+   ============================== */
+.screen {
+  display: none;
+  width: 100%;
+  height: 100%;
+  padding-top: 72px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.screen.active {
+  display: block;
+}
+
+/* Custom scrollbar for TV */
+.screen::-webkit-scrollbar {
+  width: 6px;
+}
+
+.screen::-webkit-scrollbar-thumb {
+  background: var(--accent);
+  border-radius: 3px;
+}
+
+/* ==============================
+   HOME SCREEN
+   ============================== */
+.hero {
+  width: 100%;
+  height: 450px;
+  background: linear-gradient(135deg, #1a0a2e 0%, #0a1628 50%, #1a0a0a 100%);
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(ellipse at 70% 40%, rgba(229, 9, 20, 0.15) 0%, transparent 70%);
+}
+
+.hero-overlay {
+  padding: 0 60px;
+  z-index: 2;
+}
+
+.hero-overlay h2 {
+  font-size: 52px;
+  font-weight: 800;
+  margin-bottom: 16px;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+}
+
+.hero-overlay p {
+  font-size: 22px;
+  color: var(--text-secondary);
+  margin-bottom: 32px;
+  max-width: 600px;
+}
+
+/* ==============================
+   BUTTONS
+   ============================== */
+.btn-primary {
+  background: var(--accent);
+  color: white;
+  border: 3px solid var(--accent);
+  font-size: 22px;
+  font-weight: 600;
+  padding: 14px 36px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+}
+
+.btn-primary:hover,
+.btn-primary.focused {
+  background: var(--accent-glow);
+  border-color: var(--accent-glow);
+  box-shadow: 0 0 25px rgba(229, 9, 20, 0.5);
+  transform: scale(1.05);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text-primary);
+  border: 2px solid var(--text-muted);
+  font-size: 18px;
+  padding: 10px 24px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+}
+
+.btn-secondary:hover,
+.btn-secondary.focused {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 10px rgba(255,255,255,0.2);
+}
+
+/* ==============================
+   CONTENT SECTIONS
+   ============================== */
+.content-section {
+  padding: 30px 40px;
+}
+
+.section-title {
+  font-size: 26px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  padding-left: 10px;
+  border-left: 4px solid var(--accent);
+}
+
+/* ==============================
+   CARD GRID / ROW
+   ============================== */
+.card-row {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  padding: 10px 0 20px;
+  scroll-behavior: smooth;
+}
+
+.card-row::-webkit-scrollbar {
+  height: 6px;
+}
+
+.card-row::-webkit-scrollbar-thumb {
+  background: var(--accent);
+  border-radius: 3px;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr));
+  gap: 24px;
+  padding: 10px 0;
+}
+
+.card {
+  width: var(--card-width);
+  min-width: var(--card-width);
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: var(--transition);
+  cursor: pointer;
+  border: 3px solid transparent;
+  outline: none;
+}
+
+.card:hover,
+.card.focused {
+  border-color: var(--focus-ring);
+  box-shadow: 0 8px 30px rgba(229, 9, 20, 0.3);
+  transform: scale(1.05);
+  z-index: 10;
+}
+
+.card-poster {
+  width: 100%;
+  height: var(--card-height);
+  background: var(--bg-secondary);
+  background-size: cover;
+  background-position: center;
+  position: relative;
+}
+
+.card-poster.no-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  color: var(--text-muted);
+}
+
+.card-poster-emoji {
+  font-size: 64px;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+}
+
+.card-poster.no-image::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.card-rating {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(229, 9, 20, 0.9);
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.card-info {
+  padding: 12px;
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+
+.card-meta {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ==============================
+   CATALOG SCREEN
+   ============================== */
+.screen-header {
+  padding: 20px 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.screen-header h2 {
+  font-size: 32px;
+}
+
+.filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 2px solid transparent;
+  font-size: 16px;
+  padding: 8px 20px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+}
+
+.filter-btn:hover,
+.filter-btn.focused {
+  color: var(--text-primary);
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
+}
+
+.filter-btn.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+/* ==============================
+   SEARCH SCREEN
+   ============================== */
+.search-container {
+  padding: 30px 40px;
+}
+
+.search-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+#search-input {
+  flex: 1;
+  background: var(--bg-card);
+  border: 3px solid var(--text-muted);
+  color: var(--text-primary);
+  font-size: 22px;
+  padding: 14px 24px;
+  border-radius: var(--radius);
+  outline: none;
+  transition: var(--transition);
+}
+
+#search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 20px rgba(229, 9, 20, 0.3);
+}
+
+.search-hints {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.search-hints span {
+  color: var(--text-muted);
+  font-size: 16px;
+}
+
+.hint-btn {
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 2px solid transparent;
+  font-size: 15px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+}
+
+.hint-btn:hover,
+.hint-btn.focused {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.search-placeholder {
+  text-align: center;
+  padding: 80px;
+  font-size: 22px;
+  color: var(--text-muted);
+}
+
+/* ==============================
+   DETAIL SCREEN
+   ============================== */
+.detail-view {
+  padding: 20px 40px;
+}
+
+.detail-backdrop {
+  position: relative;
+  display: flex;
+  gap: 30px;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+  padding: 30px;
+  border-radius: var(--radius);
+  min-height: 300px;
+}
+
+.detail-poster {
+  width: 240px;
+  min-width: 240px;
+  height: 360px;
+  border-radius: var(--radius);
+  background-size: cover;
+  background-position: center;
+  border: 3px solid transparent;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-poster.no-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 80px;
+}
+
+.detail-poster-icon {
+  font-size: 80px;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+}
+
+.detail-info {
+  flex: 1;
+  min-width: 300px;
+}
+
+.detail-info h2 {
+  font-size: 36px;
+  margin-bottom: 8px;
+}
+
+.detail-info .original-title {
+  font-size: 18px;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+
+.detail-meta {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.detail-meta span {
+  font-size: 16px;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  padding: 4px 12px;
+  border-radius: 8px;
+}
+
+.detail-meta .rating {
+  color: #ffd700;
+  font-weight: 700;
+}
+
+.genre-tag {
+  background: rgba(229, 9, 20, 0.2) !important;
+  border: 1px solid var(--accent);
+}
+
+.detail-description {
+  font-size: 18px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-bottom: 24px;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.detail-episodes {
+  margin-top: 30px;
+}
+
+.detail-episodes h3 {
+  font-size: 24px;
+  margin-bottom: 16px;
+  padding-left: 10px;
+  border-left: 4px solid var(--accent);
+}
+
+.episode-btn {
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 2px solid transparent;
+  font-size: 18px;
+  padding: 12px 24px;
+  margin: 6px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+}
+
+.episode-btn:hover,
+.episode-btn.focused {
+  border-color: var(--accent);
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
+}
+
+/* ==============================
+   PLAYER SCREEN
+   ============================== */
+.player-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.player-wrapper {
+  flex: 1;
+  background: #000;
+  position: relative;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#video-player {
+  width: 100%;
+  height: 100%;
+}
+
+.player-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 40px;
+}
+
+.player-placeholder-icon {
+  font-size: 80px;
+  opacity: 0.6;
+}
+
+.player-placeholder p {
+  font-size: 22px;
+  color: var(--text-secondary);
+}
+
+.player-placeholder-hint {
+  font-size: 16px !important;
+  color: var(--text-muted) !important;
+}
+
+.player-controls-bar {
+  display: flex;
+  gap: 12px;
+  padding: 12px 40px;
+  background: var(--bg-secondary);
+  overflow-x: auto;
+}
+
+.btn-control {
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 2px solid transparent;
+  font-size: 18px;
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--transition);
+  outline: none;
+}
+
+.btn-control:hover,
+.btn-control.focused {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.episode-list {
+  display: flex;
+  gap: 10px;
+  padding: 16px 40px;
+  background: var(--bg-primary);
+  overflow-x: auto;
+}
+
+/* ==============================
+   MODAL
+   ============================== */
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-content {
+  background: var(--bg-secondary);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 30px;
+  max-width: 500px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.modal-content h3 {
+  font-size: 24px;
+  margin-bottom: 20px;
+}
+
+.voice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.voice-item {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 2px solid transparent;
+  font-size: 18px;
+  padding: 12px 20px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  text-align: left;
+  transition: var(--transition);
+  outline: none;
+}
+
+.voice-item:hover,
+.voice-item.focused {
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
+}
+
+.voice-item.active {
+  border-color: var(--accent);
+  background: rgba(229, 9, 20, 0.2);
+}
+
+/* ==============================
+   TOAST
+   ============================== */
+.toast {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 20px;
+  padding: 16px 32px;
+  border-radius: var(--radius);
+  border: 2px solid var(--accent);
+  z-index: 300;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  animation: toastIn 0.3s ease;
+}
+
+.toast.hidden {
+  display: none;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* ==============================
+   LOADING OVERLAY
+   ============================== */
+.loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 250;
+}
+
+.loading-overlay.hidden {
+  display: none;
+}
+
+.spinner {
+  width: 60px;
+  height: 60px;
+  border: 4px solid var(--bg-card);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-overlay p {
+  margin-top: 20px;
+  font-size: 20px;
+  color: var(--text-secondary);
+}
+
+.loading {
+  text-align: center;
+  padding: 60px;
+  font-size: 20px;
+  color: var(--text-muted);
+  width: 100%;
+}
+
+/* ==============================
+   VIDEO.JS CUSTOM THEME
+   ============================== */
+.vjs-drama-theme .vjs-control-bar {
+  background: linear-gradient(transparent, rgba(0,0,0,0.9));
+  height: 60px;
+}
+
+.vjs-drama-theme .vjs-control {
+  font-size: 16px;
+}
+
+.vjs-drama-theme .vjs-big-play-button {
+  background: rgba(229, 9, 20, 0.8);
+  border: 3px solid white;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  line-height: 74px;
+  font-size: 36px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.vjs-drama-theme .vjs-big-play-button:hover {
+  background: var(--accent);
+}
+
+.vjs-drama-theme .vjs-play-progress {
+  background: var(--accent);
+}
+
+.vjs-drama-theme .vjs-volume-level {
+  background: var(--accent);
+}
+
+.vjs-drama-theme .vjs-slider {
+  background: rgba(255,255,255,0.2);
+}
+
+/* ==============================
+   RESPONSIVE (for TV sizes)
+   ============================== */
+@media (max-width: 1920px) {
+  :root {
+    --card-width: 180px;
+    --card-height: 270px;
+  }
+}
+
+@media (max-width: 1280px) {
+  :root {
+    --card-width: 150px;
+    --card-height: 225px;
+  }
+
+  .hero {
+    height: 300px;
+  }
+
+  .hero-overlay h2 {
+    font-size: 36px;
+  }
+
+  .card-title {
+    font-size: 14px;
+  }
+}
+
+/* Focus visible indicator for TV navigation */
+.focused {
+  position: relative;
+}
+
+.focused::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  right: -3px;
+  bottom: -3px;
+  border: 3px solid var(--accent);
+  border-radius: calc(var(--radius) + 3px);
+  pointer-events: none;
+  animation: focusPulse 1.5s infinite;
+}
+
+@keyframes focusPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* ==============================
+   EXTRA STYLES (for new elements)
+   ============================== */
+
+/* Logo subtitle */
+.logo-sub {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-left: 16px;
+  white-space: nowrap;
+}
+
+/* Back button */
+.btn-back {
+  display: block;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 2px solid transparent;
+  font-size: 18px;
+  padding: 10px 20px;
+  margin: 20px 40px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+  z-index: 10;
+}
+
+.btn-back:hover, .btn-back.focused {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+/* Filter row */
+.filter-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Detail extras */
+.detail-extras {
+  padding: 0 40px 40px;
+}
+
+.detail-extras .section-title {
+  margin-top: 30px;
+}
+
+/* Seasons list */
+.seasons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.season-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 2px solid transparent;
+  font-size: 18px;
+  padding: 14px 20px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+  text-align: left;
+}
+
+.season-btn:hover, .season-btn.focused {
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
+}
+
+.season-count {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.season-episodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.season-episodes.hidden {
+  display: none;
+}
+
+/* Cast list */
+.cast-list {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 10px 0;
+}
+
+.cast-card {
+  min-width: 120px;
+  text-align: center;
+}
+
+.cast-photo {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  background-color: var(--bg-card);
+  margin: 0 auto 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  color: var(--text-muted);
+  border: 2px solid var(--bg-card-hover);
+}
+
+.cast-name {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cast-role {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Player links */
+.player-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.btn-player {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 2px solid var(--accent);
+  font-size: 18px;
+  padding: 12px 24px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+}
+
+.btn-player:hover, .btn-player.focused {
+  background: rgba(229, 9, 20, 0.2);
+  box-shadow: 0 0 20px rgba(229, 9, 20, 0.3);
+}
+
+/* Player iframe */
+.player-wrapper {
+  flex: 1;
+  background: #000;
+  position: relative;
+  min-height: 0;
+}
+
+#player-iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Voice list bar */
+.voice-list-bar {
+  padding: 16px 40px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--bg-card-hover);
+}
+
+.voice-list-bar.hidden {
+  display: none;
+}
+
+.voice-list-bar h4 {
+  font-size: 16px;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.voice-options {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+}
+
+/* Hidden utility */
+.hidden {
+  display: none !important;
+}

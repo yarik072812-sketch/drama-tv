@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drama TV — Китайские и азиатские дорамы</title>
+  <link rel="stylesheet" href="css/tv.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- HEADER -->
+    <header id="header">
+      <div class="header-left">
+        <h1 class="logo">🎬 Drama TV</h1>
+        <span class="logo-sub">Китайские & Азиатские дорамы с русской озвучкой</span>
+      </div>
+      <nav class="header-nav">
+        <button class="nav-btn active" data-screen="home">🏠 Главная</button>
+        <button class="nav-btn" data-screen="chinese">🇨🇳 Китайские</button>
+        <button class="nav-btn" data-screen="korean">🇰🇷 Корейские</button>
+        <button class="nav-btn" data-screen="japanese">🇯🇵 Японские</button>
+        <button class="nav-btn" data-screen="search">🔍 Поиск</button>
+      </nav>
+    </header>
+
+    <!-- HOME SCREEN -->
+    <section id="screen-home" class="screen active">
+      <div class="hero">
+        <div class="hero-overlay">
+          <h2>Китайские и азиатские дорамы</h2>
+          <p>Смотрите лучшие дорамы с русской озвучкой прямо на телевизоре</p>
+          <button id="hero-catalog" class="btn-primary focused">🎬 Смотреть каталог</button>
+        </div>
+      </div>
+      <div class="content-section">
+        <h3 class="section-title">🔥 Популярные дорамы</h3>
+        <div id="home-popular" class="card-row">
+          <div class="loading">Загрузка из TMDB...</div>
+        </div>
+      </div>
+      <div class="content-section">
+        <h3 class="section-title">🇨🇳 Китайские дорамы</h3>
+        <div id="home-chinese" class="card-row">
+          <div class="loading">Загрузка...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHINESE DRAMAS -->
+    <section id="screen-chinese" class="screen">
+      <div class="screen-header">
+        <h2>🇨🇳 Китайские дорамы</h2>
+        <div class="filter-row">
+          <button class="filter-btn active" data-filter="all">Все</button>
+          <button class="filter-btn" data-filter="romance">💕 Романтика</button>
+          <button class="filter-btn" data-filter="fantasy">🐉 Фэнтези</button>
+          <button class="filter-btn" data-filter="action">⚔️ Экшен</button>
+          <button class="filter-btn" data-filter="drama">🎭 Драма</button>
+          <button class="filter-btn" data-filter="comedy">😂 Комедия</button>
+          <button class="filter-btn" data-filter="historical">🏯 Исторические</button>
+        </div>
+      </div>
+      <div id="chinese-grid" class="card-grid">
+        <div class="loading">Загрузка китайских дорам...</div>
+      </div>
+    </section>
+
+    <!-- KOREAN DRAMAS -->
+    <section id="screen-korean" class="screen">
+      <div class="screen-header">
+        <h2>🇰🇷 Корейские дорамы (K-drama)</h2>
+        <div class="filter-row">
+          <button class="filter-btn active" data-filter="all">Все</button>
+          <button class="filter-btn" data-filter="romance">💕 Романтика</button>
+          <button class="filter-btn" data-filter="thriller">🔪 Триллер</button>
+          <button class="filter-btn" data-filter="drama">🎭 Драма</button>
+          <button class="filter-btn" data-filter="comedy">😂 Комедия</button>
+        </div>
+      </div>
+      <div id="korean-grid" class="card-grid">
+        <div class="loading">Загрузка корейских дорам...</div>
+      </div>
+    </section>
+
+    <!-- JAPANESE DRAMAS -->
+    <section id="screen-japanese" class="screen">
+      <div class="screen-header">
+        <h2>🇯🇵 Японские дорамы (J-drama)</h2>
+        <div class="filter-row">
+          <button class="filter-btn active" data-filter="all">Все</button>
+          <button class="filter-btn" data-filter="romance">💕 Романтика</button>
+          <button class="filter-btn" data-filter="action">⚔️ Экшен</button>
+          <button class="filter-btn" data-filter="drama">🎭 Драма</button>
+        </div>
+      </div>
+      <div id="japanese-grid" class="card-grid">
+        <div class="loading">Загрузка японских дорам...</div>
+      </div>
+    </section>
+
+    <!-- SEARCH SCREEN -->
+    <section id="screen-search" class="screen">
+      <div class="search-container">
+        <h2>🔍 Поиск дорам</h2>
+        <div class="search-bar">
+          <input type="text" id="search-input" placeholder="Введите название..." autofocus autocomplete="off">
+          <button id="search-btn" class="btn-primary">🔍 Найти</button>
+        </div>
+        <div class="search-hints">
+          <span>Популярные:</span>
+          <button class="hint-btn" data-q="Китай">🇨🇳 Китай</button>
+          <button class="hint-btn" data-q="Корея">🇰🇷 Корея</button>
+          <button class="hint-btn" data-q="Любовь">💕 Любовь</button>
+          <button class="hint-btn" data-q="Фэнтези">🐉 Фэнтези</button>
+          <button class="hint-btn" data-q="Драма">🎭 Драма</button>
+          <button class="hint-btn" data-q="Комедия">😂 Комедия</button>
+          <button class="hint-btn" data-q="Боевые искусства">🥋 Боевые искусства</button>
+        </div>
+      </div>
+      <div id="search-results" class="card-grid">
+        <div class="search-placeholder">Введите запрос для поиска дорам</div>
+      </div>
+    </section>
+
+    <!-- DETAIL SCREEN -->
+    <section id="screen-detail" class="screen">
+      <button id="detail-back" class="btn-back">← Назад</button>
+      <div id="detail-content" class="detail-view">
+        <!-- Filled dynamically -->
+      </div>
+    </section>
+
+    <!-- PLAYER SCREEN -->
+    <section id="screen-player" class="screen">
+      <div id="player-container" class="player-view">
+        <div class="player-wrapper">
+          <div id="player-fallback">
+            <div class="player-placeholder">
+              <span class="player-placeholder-icon">🎬</span>
+              <p>Выберите плеер для просмотра</p>
+              <p class="player-placeholder-hint">Используйте кнопку «🎙 Озвучка» для выбора источника</p>
+            </div>
+          </div>
+        </div>
+        <div class="player-controls-bar">
+          <button id="btn-back-player" class="btn-control">← Назад</button>
+          <button id="btn-select-voice-player" class="btn-control">🎙 Озвучка</button>
+          <button id="btn-fullscreen" class="btn-control">⛶ Полный экран</button>
+          <button id="btn-open-external" class="btn-control">↗ Открыть отдельно</button>
+        </div>
+        <div id="voice-list-bar" class="voice-list-bar hidden">
+          <h4>🎙 Выберите плеер / озвучку:</h4>
+          <div id="voice-options" class="voice-options">
+            <!-- Voice options populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOAST -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- LOADING -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+      <div class="spinner"></div>
+      <p>Загрузка...</p>
+    </div>
+  </div>
+
+  <script src="js/api-client.js"></script>
+  <script src="js/tv-nav.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/player.js"></script>
+</body>
+</html>

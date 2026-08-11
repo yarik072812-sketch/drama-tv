@@ -1,0 +1,20 @@
+{
+  "name": "drama-tv",
+  "version": "1.0.0",
+  "description": "Chinese & Asian dramas app for VIDAA TV with Russian dubbing",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "node-fetch": "^3.3.2",
+    "cheerio": "^1.0.0-rc.12"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
