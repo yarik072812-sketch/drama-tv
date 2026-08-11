@@ -98,10 +98,10 @@ app.get('/api/dramas', async (req, res) => {
     results = [...DRAMAS_CATALOG];
   }
 
-  // Подтягиваем постеры из TMDB (асинхронно, не блокируем)
+  // Подтягиваем постеры из TMDB (ищем по английскому названию для точности)
   const itemsWithPosters = await Promise.all(
     results.map(async (item) => {
-      const tmdbData = await getTmdbData(item.title);
+      const tmdbData = await getTmdbData(item.title, item.titleEn);
       return {
         ...item,
         poster: item.poster || tmdbData?.poster || null,

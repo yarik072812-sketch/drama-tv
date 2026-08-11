@@ -280,10 +280,11 @@ body.debug {
 .card-poster {
   width: 100%;
   height: var(--card-height);
-  background: var(--bg-secondary);
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
   background-size: cover;
   background-position: center;
   position: relative;
+  overflow: hidden;
 }
 
 .card-poster.no-image {
@@ -297,6 +298,7 @@ body.debug {
 .card-poster-emoji {
   font-size: 64px;
   text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  z-index: 1;
 }
 
 .card-poster.no-image::after {
@@ -319,6 +321,19 @@ body.debug {
   border-radius: 8px;
   font-size: 14px;
   font-weight: 700;
+  z-index: 2;
+}
+
+.card-year {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  z-index: 2;
 }
 
 .card-info {

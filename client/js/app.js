@@ -406,11 +406,12 @@ class DramaApp {
       <div class="card-poster ${show.poster ? '' : 'no-image'}"
            style="${show.poster ? `background-image: url('${show.poster}')` : `background: ${gradient};`}">
         ${!show.poster ? `<div class="card-poster-emoji">${this.getCountryFlag(show.country)}</div>` : ''}
-        ${show.rating ? `<div class="card-rating">★ ${show.rating}</div>` : ''}
+        ${show.rating ? `<div class="card-rating">★ ${Number(show.rating).toFixed(1)}</div>` : ''}
+        ${show.year ? `<div class="card-year">${show.year}</div>` : ''}
       </div>
       <div class="card-info">
         <div class="card-title">${this.escapeHtml(show.title)}</div>
-        <div class="card-meta">${show.year || ''} ${show.country || ''}</div>
+        <div class="card-meta">${this.getCountryFlag(show.country)} ${show.country || ''} · ${(show.genres || []).slice(0, 2).join(', ')}</div>
       </div>
     `;
 
