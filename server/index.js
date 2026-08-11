@@ -10,6 +10,7 @@ import { kinobarRouter } from './sources/kinobar.js';
 import { parseCatalogPage, parseDetailPage, fetchRezkaCatalog } from './parser.js';
 import { DRAMAS_CATALOG, searchCatalog, getByGenre, getByCountry, getAllGenres, getAllCountries } from './dramas-catalog.js';
 import { aggregateAllDramas, aggregateSource, getAvailableSources } from './aggregator.js';
+import { getTmdbData, getTmdbById } from './tmdb.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -82,13 +83,12 @@ app.get('/api/search', async (req, res) => {
   }
 });
 
-// --- Локальный каталог дорам ---
-app.get('/api/dramas', (req, res) => {
+// --- Локальный каталог дорам (с постерами из TMDB) ---
+app.get('/api/dramas', async (req, res) => {
   const { genre, country, query } = req.query;
   let results = [];
 
   if (query) {
-    // searchCatalog ищет по title, genres, country, description
     results = searchCatalog(query);
   } else if (genre) {
     results = getByGenre(genre);
@@ -98,7 +98,48 @@ app.get('/api/dramas', (req, res) => {
     results = [...DRAMAS_CATALOG];
   }
 
-  res.json({ items: results, total: results.length });
+  // Подтягиваем постеры из TMDB (асинхронно, не блокируем)
+  const itemsWithPosters = await Promise.all(
+    results.map(async (item) => {
+      const tmdbData = await getTmdbData(item.title);
+      return {
+        ...item,
+        poster: item.poster || tmdbData?.poster || null,
+        backdrop: tmdbData?.backdrop || null,
+        rating: item.rating || tmdbData?.rating || null,
+        description: item.description || tmdbData?.description || 'Описание недоступно',
+      };
+    })
+  );
+
+  res.json({ items: itemsWithPosters, total: itemsWithPosters.length });
+});
+
+// --- TMDB прокси: получить постер и данные по названию ---
+app.get('/api/tmdb/search', async (req, res) => {
+  const { q } = req.query;
+  if (!q) return res.status(400).json({ error: 'Query required' });
+  const data = await getTmdbData(q);
+  res.json(data);
+});
+
+// --- TMDB прокси: получить данные по ID ---
+app.get('/api/tmdb/:id', async (req, res) => {
+  const { id } = req.params;
+  const data = await getTmdbById(id);
+  res.json(data);
+});
+
+// --- Получить дораму с постером из TMDB ---
+app.get('/api/drama/:id', async (req, res) => {
+  const { id } = req.params;
+  // Ищем в локальном каталоге
+  const local = DRAMAS_CATALOG.find(d => d.id === id);
+  if (!local) return res.status(404).json({ error: 'Not found' });
+
+  // Получаем постер из TMDB
+  const tmdbData = await getTmdbData(local.title);
+  res.json({ ...local, ...tmdbData, id: local.id });
 });
 
 // --- Жанры и страны из каталога ---
