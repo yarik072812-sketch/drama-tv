@@ -390,7 +390,8 @@ class DramaApp {
     }
   }
 
-  loadPlayer(url, name) {
+  loadPlayer(url, name, onFail) {
+    if (typeof onFail === 'function') this._lastOnFail = onFail;
     // Если это прямая ссылка на видео (.mp4/.m3u8) — играем через Video.js (через прокси)
     if (/\.(mp4|m3u8)(\?|$)/i.test(url)) {
       this.playDirectUrl(url, name);
@@ -443,6 +444,8 @@ class DramaApp {
       this.playDirectUrl(proxied, name);
     } catch (e) {
       console.error('stream extract failed:', e);
+      // Поток не получили — пробуем следующий источник
+      if (typeof this._lastOnFail === 'function') { this._lastOnFail(); return; }
       this.showToast('⚠️ Не удалось получить видео. Попробуйте другую озвучку.');
     }
   }
@@ -504,6 +507,21 @@ class DramaApp {
     // Если src уже готов — играем сразу
     if (player.readyState() >= 2) startPlay();
     player.one('playing', () => { if (placeholder) placeholder.style.display = 'none'; });
+
+    // Если видео не загрузилось за 15с — CDN заблокирован/недоступен → следующий источник
+    clearTimeout(this._streamFailTimer);
+    this._streamFailTimer = setTimeout(() => {
+      const v = player.el().querySelector('video');
+      if (!v || v.readyState < 2) {
+        if (typeof this._lastOnFail === 'function') this._lastOnFail();
+      }
+    }, 15000);
+    player.one('loadeddata', () => clearTimeout(this._streamFailTimer));
+    player.one('error', () => {
+      clearTimeout(this._streamFailTimer);
+      if (typeof this._lastOnFail === 'function') this._lastOnFail();
+    });
+
     this.showToast(`▶ ${name || 'Видео'}`);
   }
 
@@ -559,38 +577,46 @@ class DramaApp {
     return card;
   }
 
-  // Открыть плеер: клик → сразу сам сайт с дорамой в iframe
-  openPlayerForShow(show) {
+  // Открыть плеер: клик → сервер извлекает поток источника и играет через прокси
+  async openPlayerForShow(show) {
     this.currentDrama = show;
     this.switchScreen('player');
     this.showToast(`🎬 ${show.title}`);
 
-    const container = document.getElementById('player-container');
-    const placeholder = document.getElementById('player-fallback');
-    if (placeholder) placeholder.style.display = 'none';
+    let best = null, all = [];
+    try {
+      const res = await apiClient.resolvePlayer(show);
+      best = res.best || null;
+      all = Array.isArray(res.sources) ? res.sources : (Array.isArray(res.all) ? res.all : []);
+    } catch (e) { console.error('Resolve error:', e); }
 
-    // Ссылка на сайт с дорамой:
-    //  - show.url — прямая страница (если есть),
-    //  - иначе поиск по названию на rezka (сайт с этой дорамой)
-    let siteUrl = show.url;
-    if (!siteUrl) {
-      const q = encodeURIComponent(show.originalTitle || show.title || '');
-      siteUrl = `https://rezka.ag/search/?do=search&subaction=search&q=${q}`;
+    // Собираем список страниц для перебора (best первым), без дублей
+    const pages = [];
+    if (best && best.url) pages.push(best);
+    for (const s of all) {
+      if (s && s.url && !pages.some(p => p.url === s.url)) pages.push(s);
     }
 
-    // Удаляем старый iframe, если есть
-    const old = container.querySelector('iframe');
-    if (old) old.remove();
+    if (pages.length === 0) {
+      this.showToast('⚠️ Не удалось найти источник');
+      return;
+    }
+    this.loadPlayerChain(pages, `${show.title}`);
+  }
 
-    const iframe = document.createElement('iframe');
-    iframe.id = 'player-iframe';
-    iframe.src = siteUrl;
-    iframe.setAttribute('frameborder', '0');
-    iframe.setAttribute('allowfullscreen', '');
-    iframe.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
-    const wrapper = container.querySelector('.player-wrapper');
-    if (wrapper) wrapper.appendChild(iframe);
-    else container.appendChild(iframe);
+  // Перебирает источники, пока видео не начнёт играть (один CDN может быть заблокирован провайдером)
+  loadPlayerChain(pages, title, idx = 0) {
+    if (idx >= pages.length) {
+      this.showToast('⚠️ Видео недоступно: провайдер блокирует источник. Попробуйте позже.');
+      return;
+    }
+    const src = pages[idx];
+    this.showToast(`🔄 Источник ${idx + 1}/${pages.length}: ${src.name || '...'}`);
+    const onFail = () => {
+      // следующий источник через 1.5с
+      setTimeout(() => this.loadPlayerChain(pages, title, idx + 1), 1500);
+    };
+    this.loadPlayer(src.url, `${src.name} — ${title}`, onFail);
   }
 
   // --- Helpers ---
