@@ -10,7 +10,7 @@ class DramaApp {
     this.currentDrama = null;
     this.currentPlayer = null;
     this.cache = new Map();
-    this.dramas = []; // Все дорамы
+    this.screenState = {}; // Постраничное состояние экранов { key: {items,page,totalPages,genre} }
     this.init();
   }
 
@@ -61,85 +61,103 @@ class DramaApp {
     setTimeout(() => window.tvNav.setInitialFocus(), 150);
   }
 
-  // --- Load Home Data ---
+  // --- Load Home Data (популярные из TMDB) ---
   async loadHome() {
     try {
-      // Загружаем ВСЕ дорамы из локального каталога (быстро, без интернета)
-      this.dramas = await apiClient.getAllDramas();
+      // Популярные дорамы со всех стран
+      const popular = await apiClient.getPopular(1);
+      this.cache.set('home-popular', popular.items);
+      this.renderCardRow('home-popular', popular.items.slice(0, 20));
 
-      if (this.dramas.length > 0) {
-        // Популярные (все)
-        this.cache.set('home-popular', this.dramas);
-        this.renderCardRow('home-popular', this.dramas.slice(0, 20));
-
-        // Китайские
-        const chinese = this.dramas.filter(d => d.country === 'Китай');
-        this.cache.set('home-chinese', chinese);
-        this.renderCardRow('home-chinese', chinese.slice(0, 15));
-      }
+      // Китайские (отдельная секция на главной)
+      const chinese = await apiClient.getDiscover({ country: 'Китай', page: 1 });
+      this.cache.set('home-chinese', chinese.items);
+      this.renderCardRow('home-chinese', chinese.items.slice(0, 15));
     } catch (err) {
       console.error('Home load error:', err);
       this.showFallbackData();
     }
   }
 
-  // --- Load Chinese Dramas ---
-  async loadChinese(filter = 'all') {
-    const container = document.getElementById('chinese-grid');
+  // --- Универсальная постраничная загрузка каталога из TMDB ---
+  async loadScreenGrid(screenKey, containerId, country, filter = 'all', page = 1, append = false) {
+    const container = document.getElementById(containerId);
     if (!container) return;
-    container.innerHTML = '<div class="loading">Загрузка китайских дорам...</div>';
 
-    let dramas = this.dramas.filter(d => d.country === 'Китай');
+    // Защита от двойной загрузки (скролл + клик одновременно)
+    if (this._loadBusy === screenKey) return;
+    this._loadBusy = screenKey;
 
-    if (filter !== 'all') {
-      dramas = dramas.filter(d =>
-        d.genres.some(g => g.toLowerCase().includes(filter.toLowerCase()))
-      );
+    if (!append) container.innerHTML = '<div class="loading">Загрузка из TMDB...</div>';
+
+    try {
+      const result = await apiClient.getDiscover({ country, genre: filter, page, pageSize: 40 });
+      const state = this.screenState[screenKey] || { items: [], page: 0, totalPages: 1, genre: null };
+      state.items = append ? [...state.items, ...result.items] : result.items;
+      state.page = result.page;
+      state.totalPages = result.totalPages;
+      state.genre = filter;
+      this.screenState[screenKey] = state;
+
+      // Убрать старую кнопку «Загрузить ещё» и её наблюдатель
+      const oldMore = container.querySelector('.btn-load-more');
+      if (oldMore) oldMore.remove();
+      if (this._loadMoreObserver) { this._loadMoreObserver.disconnect(); this._loadMoreObserver = null; }
+
+      if (state.items.length === 0) {
+        container.innerHTML = '<div class="search-placeholder">По этому фильтру ничего не найдено</div>';
+        this._loadBusy = null;
+        return;
+      }
+
+      if (!append) container.innerHTML = '';
+
+      const fragment = document.createDocumentFragment();
+      result.items.forEach(item => fragment.appendChild(this.createCard(item)));
+      container.appendChild(fragment);
+
+      if (state.page < state.totalPages) {
+        const more = document.createElement('button');
+        more.className = 'btn-load-more';
+        more.textContent = `Загрузить ещё (${state.totalPages - state.page} стр.)`;
+
+        const loadNext = () => this.loadScreenGrid(screenKey, containerId, country, filter, state.page + 1, true);
+        more.addEventListener('click', loadNext);
+        container.appendChild(more);
+
+        // Авто-подгрузка при скролле до конца списка (на обычных экранах)
+        if ('IntersectionObserver' in window) {
+          this._loadMoreObserver = new IntersectionObserver((entries) => {
+            if (entries.some(e => e.isIntersecting)) {
+              this._loadMoreObserver?.disconnect();
+              this._loadMoreObserver = null;
+              loadNext();
+            }
+          }, { rootMargin: '600px' });
+          this._loadMoreObserver.observe(more);
+        }
+      }
+    } catch (err) {
+      console.error(`Load error ${screenKey}:`, err);
+      if (!append) container.innerHTML = '<div class="search-placeholder">Ошибка загрузки каталога</div>';
+    } finally {
+      this._loadBusy = null;
     }
+  }
 
-    this.cache.set('chinese', dramas);
-    this.renderCardGrid('chinese-grid', dramas);
+  // --- Load Chinese Dramas ---
+  loadChinese(filter = 'all') {
+    this.loadScreenGrid('chinese', 'chinese-grid', 'Китай', filter);
   }
 
   // --- Load Korean Dramas ---
-  async loadKorean(filter = 'all') {
-    const container = document.getElementById('korean-grid');
-    if (!container) return;
-    container.innerHTML = '<div class="loading">Загрузка корейских дорам...</div>';
-
-    let dramas = this.dramas.filter(d => d.country === 'Корея');
-
-    if (filter !== 'all') {
-      dramas = dramas.filter(d =>
-        d.genres.some(g => g.toLowerCase().includes(filter.toLowerCase()))
-      );
-    }
-
-    this.cache.set('korean', dramas);
-    this.renderCardGrid('korean-grid', dramas);
+  loadKorean(filter = 'all') {
+    this.loadScreenGrid('korean', 'korean-grid', 'Корея', filter);
   }
 
   // --- Load Japanese Dramas ---
-  async loadJapanese(filter = 'all') {
-    const container = document.getElementById('japanese-grid');
-    if (!container) return;
-    container.innerHTML = '<div class="loading">Загрузка японских дорам...</div>';
-
-    let dramas = this.dramas.filter(d => d.country === 'Япония');
-
-    if (filter !== 'all') {
-      dramas = dramas.filter(d =>
-        d.genres.some(g => g.toLowerCase().includes(filter.toLowerCase()))
-      );
-    }
-
-    // Добавляем тайваньские и тайские
-    const taiwanese = this.dramas.filter(d => d.country === 'Тайвань');
-    const thai = this.dramas.filter(d => d.country === 'Таиланд');
-    dramas = [...dramas, ...taiwanese, ...thai];
-
-    this.cache.set('japanese', dramas);
-    this.renderCardGrid('japanese-grid', dramas);
+  loadJapanese(filter = 'all') {
+    this.loadScreenGrid('japanese', 'japanese-grid', 'Япония', filter);
   }
 
   // --- Search ---
@@ -172,7 +190,7 @@ class DramaApp {
       if (results.length > 0) {
         this.renderCardGrid('search-results', results);
       } else {
-        container.innerHTML = `<div class="search-placeholder">По запросу "${this.escapeHtml(q)}" не найдено.<br><br>Попробуйте: Беги Суджи, Демон, Любовь, Фэнтези, Драма, Комедия, Боевые искусства</div>`;
+        container.innerHTML = `<div class="search-placeholder">По запросу "${this.escapeHtml(q)}" не найдено.<br><br>Попробуйте: Демон, Goblin, Crash Landing on You, Любовь, Фэнтези</div>`;
       }
     } catch (err) {
       container.innerHTML = '<div class="search-placeholder">Ошибка поиска</div>';
@@ -310,27 +328,47 @@ class DramaApp {
     });
 
     document.getElementById('btn-fullscreen')?.addEventListener('click', () => {
-      const iframe = document.getElementById('player-iframe');
-      if (iframe?.requestFullscreen) {
-        iframe.requestFullscreen();
-      }
-    });
-
-    document.getElementById('btn-open-external')?.addEventListener('click', () => {
-      if (this.currentPlayer) {
-        window.open(this.currentPlayer.url, '_blank');
+      const videoEl = document.getElementById('video-player');
+      const vjsPlayer = window.videojs?.getPlayer('video-player');
+      if (vjsPlayer && vjsPlayer.isFullscreen) {
+        vjsPlayer.isFullscreen() ? vjsPlayer.exitFullscreen() : vjsPlayer.requestFullscreen();
+      } else if (videoEl?.requestFullscreen) {
+        videoEl.requestFullscreen();
       }
     });
   }
 
-  openPlayer(url = null, name = null) {
-    const links = apiClient.getPlayerLinks(this.currentDrama);
+  async openPlayer(url = null, name = null) {
+    const show = this.currentDrama;
 
     const voiceBar = document.getElementById('voice-list-bar');
     const voiceOptions = document.getElementById('voice-options');
     voiceOptions.innerHTML = '';
 
-    links.forEach(l => {
+    this.switchScreen('player');
+
+    // Резолв точной страницы на источнике + фолбэк-поиск по сайтам
+    let resolved = [];
+    let best = null;
+    try {
+      const res = await apiClient.resolvePlayer(show);
+      resolved = res.sources || [];
+      best = res.best || null;
+    } catch (e) {
+      console.error('Resolve error:', e);
+    }
+
+    const fallback = apiClient.getPlayerLinks(show);
+    const all = [
+      ...resolved.map(r => ({
+        name: `▶ ${r.name}${r.title ? ' — ' + r.title : ''}`,
+        url: r.url,
+        isResolved: true
+      })),
+      ...fallback
+    ];
+
+    all.forEach(l => {
       const btn = document.createElement('button');
       btn.className = 'btn-control';
       btn.setAttribute('tabindex', '0');
@@ -341,20 +379,32 @@ class DramaApp {
 
     voiceBar.classList.remove('hidden');
 
-    this.switchScreen('player');
-
     if (url) {
       this.loadPlayer(url, name);
-    } else if (links.length > 0) {
-      this.loadPlayer(links[0].url, links[0].name);
+    } else if (best && best.url) {
+      this.loadPlayer(best.url, `${best.name} — ${best.title}`);
+    } else if (all.length > 0) {
+      this.loadPlayer(all[0].url, all[0].name);
+    } else {
+      this.showToast('Не удалось найти источник. Откройте дораму на сайте вручную.');
     }
   }
 
   loadPlayer(url, name) {
+    // Если это прямая ссылка на видео (.mp4/.m3u8) — играем через Video.js (через прокси)
+    if (/\.(mp4|m3u8)(\?|$)/i.test(url)) {
+      this.playDirectUrl(url, name);
+      return;
+    }
+    // Иначе — страница источника: сервер сам вытащит поток через headless Chromium
+    if (/^https?:\/\//.test(url)) {
+      this.loadDirectStream(url, name);
+      return;
+    }
+
     this.currentPlayer = { url, name };
     const container = document.getElementById('player-container');
     const placeholder = document.getElementById('player-fallback');
-
     if (placeholder) placeholder.style.display = 'none';
 
     const oldIframe = container.querySelector('iframe');
@@ -365,19 +415,79 @@ class DramaApp {
     iframe.src = url;
     iframe.setAttribute('frameborder', '0');
     iframe.setAttribute('allowfullscreen', '');
-    iframe.setAttribute('allow', 'autoplay; encrypted-media; fullscreen');
+    iframe.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
     iframe.style.width = '100%';
     iframe.style.height = '100%';
     iframe.style.border = 'none';
 
     const wrapper = container.querySelector('.player-wrapper');
-    if (wrapper) {
-      wrapper.appendChild(iframe);
-    } else {
-      container.appendChild(iframe);
-    }
+    if (wrapper) wrapper.appendChild(iframe);
+    else container.appendChild(iframe);
 
-    this.showToast(`Плеер: ${name || 'Видео'}`);
+    this.showToast(`▶ ${name || 'Видео'}`);
+    // Полный экран НЕ включаем автоматически — мама нажмёт кнопку «⛶ Полный экран» сама
+  }
+
+  // Сервер извлекает прямой поток со страницы источника (headless Chromium на Render)
+  async loadDirectStream(pageUrl, name) {
+    this.showLoading('🔄 Ищем видеопоток...');
+    try {
+      const res = await fetch(`/api/player/stream?url=${encodeURIComponent(pageUrl)}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'no_stream');
+      }
+      const data = await res.json();
+      if (!data.streamUrl) throw new Error('no_stream');
+      const proxied = `/api/stream-proxy?url=${encodeURIComponent(data.streamUrl)}`;
+      this.playDirectUrl(proxied, name);
+    } catch (e) {
+      console.error('stream extract failed:', e);
+      // Фолбэк: если не смогли вытащить поток — показываем сам сайт в iframe
+      // (сработает, если у ТВ/браузера есть доступ к сайту напрямую)
+      this.showToast('⚠️ Не удалось получить видео автоматически — открываю сайт');
+      this.loadPlayerIframe(pageUrl, name);
+    } finally {
+      this.hideLoading();
+    }
+  }
+
+  // Фолбэк: открыть страницу источника в iframe (если прямой поток недоступен)
+  loadPlayerIframe(url, name) {
+    const container = document.getElementById('player-container');
+    const placeholder = document.getElementById('player-fallback');
+    if (placeholder) placeholder.style.display = 'none';
+    const oldIframe = container.querySelector('iframe');
+    if (oldIframe) oldIframe.remove();
+    const iframe = document.createElement('iframe');
+    iframe.id = 'player-iframe';
+    iframe.src = url;
+    iframe.setAttribute('frameborder', '0');
+    iframe.setAttribute('allowfullscreen', '');
+    iframe.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
+    iframe.style.width = '100%';
+    iframe.style.height = '100%';
+    iframe.style.border = 'none';
+    const wrapper = container.querySelector('.player-wrapper');
+    if (wrapper) wrapper.appendChild(iframe);
+    else container.appendChild(iframe);
+    this.showToast(`▶ ${name || 'Видео'}`);
+  }
+
+  // Играем прямую ссылку через Video.js (mp4 нативно, m3u8 через hls.js)
+  playDirectUrl(streamUrl, name) {
+    const placeholder = document.getElementById('player-fallback');
+    if (placeholder) placeholder.style.display = 'none';
+    const videoEl = document.getElementById('video-player');
+    if (!videoEl) { this.showToast('⚠️ Плеер недоступен'); return; }
+    videoEl.style.display = '';
+
+    const vjs = window.videojs;
+    if (!vjs) { videoEl.src = streamUrl; videoEl.play().catch(()=>{}); return; }
+    const player = vjs.getPlayer('video-player') || vjs('video-player', { controls: true, preload: 'auto', fluid: true, playsinline: true });
+    player.src({ src: streamUrl, type: streamUrl.includes('.m3u8') ? 'application/x-mpegURL' : 'video/mp4' });
+    player.play().catch(() => {});
+    this.showToast(`▶ ${name || 'Видео'}`);
   }
 
   // --- Rendering ---
@@ -402,12 +512,20 @@ class DramaApp {
 
     const gradient = this.generateGradient(show);
 
+    // Бейдж озвучки/субтитров (если есть метка от источника)
+    const audioBadge = show.audio === 'voice'
+      ? `<div class="card-badge badge-voice">🎙 Рус. озвучка</div>`
+      : show.audio === 'sub'
+        ? `<div class="card-badge badge-sub">💬 Субтитры</div>`
+        : '';
+
     card.innerHTML = `
       <div class="card-poster ${show.poster ? '' : 'no-image'}"
            style="${show.poster ? `background-image: url('${show.poster}')` : `background: ${gradient};`}">
         ${!show.poster ? `<div class="card-poster-emoji">${this.getCountryFlag(show.country)}</div>` : ''}
         ${show.rating ? `<div class="card-rating">★ ${Number(show.rating).toFixed(1)}</div>` : ''}
         ${show.year ? `<div class="card-year">${show.year}</div>` : ''}
+        ${audioBadge}
       </div>
       <div class="card-info">
         <div class="card-title">${this.escapeHtml(show.title)}</div>
@@ -415,10 +533,53 @@ class DramaApp {
       </div>
     `;
 
-    card.addEventListener('click', () => this.showDetails(show));
-    card.addEventListener('tv-nav-select', () => this.showDetails(show));
+    // КЛИК -> сразу плеер (минуя детали)
+    card.addEventListener('click', () => this.openPlayerForShow(show));
+    card.addEventListener('tv-nav-select', () => this.openPlayerForShow(show));
+    // Долгий тап / правый клик -> детали (если нужно)
+    card.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showDetails(show); });
 
     return card;
+  }
+
+  // Открыть плеер сразу для дорамы (резолв по названию)
+  async openPlayerForShow(show) {
+    this.currentDrama = show;
+    this.switchScreen('player');
+    this.showToast(`🎬 ${show.title} — ищем плеер...`);
+
+    // Резолв плеера (озвучка/субтитры/серии)
+    let resolved = [];
+    try {
+      const res = await apiClient.resolvePlayer(show);
+      resolved = res.sources || [];
+      if (res.best && res.best.url) {
+        this.loadPlayer(res.best.url, `${res.best.name} — ${res.best.title || ''}`);
+        return;
+      }
+    } catch (e) {
+      console.error('Resolve error:', e);
+    }
+
+    // Фолбэк: поиск по всем источникам
+    const q = show.originalTitle || show.title;
+    if (q) {
+      try {
+        const search = await apiClient.searchSources(q);
+        if (search.length > 0) {
+          this.loadPlayer(search[0].url, `${search[0].name} — ${search[0].title}`);
+          return;
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    // Если ничего не нашли — фолбэк-ссылки
+    const fallback = apiClient.getPlayerLinks(show);
+    if (fallback.length > 0) {
+      this.loadPlayer(fallback[0].url, fallback[0].name);
+    } else {
+      this.showToast('Не удалось найти источник. Откройте вручную.');
+    }
   }
 
   // --- Helpers ---

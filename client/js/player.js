@@ -101,6 +101,8 @@ class PlayerManager {
     // TV remote key bindings
     document.addEventListener('keydown', (e) => {
       if (window.app.currentScreen !== 'player') return;
+      // Реальный плеер — iframe, videojs-плеер не используется: не мешаем навигации
+      if (!this.player) return;
 
       switch (e.key) {
         case 'MediaPlayPause':

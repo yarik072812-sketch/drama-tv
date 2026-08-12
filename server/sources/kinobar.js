@@ -4,7 +4,7 @@ import { fetchPage } from '../http-client.js';
 
 const router = Router();
 
-const BASE = 'https://kinobar.net';
+const BASE = 'https://kinobar.tv';
 
 // Поиск по сайту
 router.get('/search', async (req, res) => {

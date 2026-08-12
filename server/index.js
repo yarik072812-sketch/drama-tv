@@ -8,9 +8,11 @@ import { kinogoRouter } from './sources/kinogo.js';
 import { kodikRouter } from './sources/kodik.js';
 import { kinobarRouter } from './sources/kinobar.js';
 import { parseCatalogPage, parseDetailPage, fetchRezkaCatalog } from './parser.js';
-import { DRAMAS_CATALOG, searchCatalog, getByGenre, getByCountry, getAllGenres, getAllCountries } from './dramas-catalog.js';
+import { DRAMAS_CATALOG, searchCatalog, getByCountry } from './dramas-catalog.js';
 import { aggregateAllDramas, aggregateSource, getAvailableSources } from './aggregator.js';
-import { getTmdbData, getTmdbById } from './tmdb.js';
+import { getTmdbData, getTmdbById, discoverTmdb, getTmdbCountries, getTmdbGenres } from './tmdb.js';
+import { fuzzySearch, ensureIndex } from './fuzzy-index.js';
+import { resolvePlayer } from './player-resolve.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -83,36 +85,59 @@ app.get('/api/search', async (req, res) => {
   }
 });
 
-// --- Локальный каталог дорам (с постерами из TMDB) ---
+// --- Каталог дорам из TMDB (реальные названия, постеры, баннеры, тысячи дорам) ---
 app.get('/api/dramas', async (req, res) => {
-  const { genre, country, query } = req.query;
-  let results = [];
+  const { country, genre, query, page = 1, pageSize = 40, sort = 'popularity.desc' } = req.query;
 
-  if (query) {
-    results = searchCatalog(query);
-  } else if (genre) {
-    results = getByGenre(genre);
-  } else if (country) {
-    results = getByCountry(country);
-  } else {
-    results = [...DRAMAS_CATALOG];
+  try {
+    const result = await discoverTmdb({
+      countries: country ? [country] : [],
+      genre: genre === 'all' ? null : genre,
+      page: Number(page),
+      pageSize: Math.min(Math.max(Number(pageSize) || 20, 1), 80),
+      sortBy: sort,
+      query: query || null
+    });
+
+    // Поиск с опечатками: fuzzy-совпадения по индексу популярных дорам
+    if (query) {
+      const fuzzy = fuzzySearch(query, 8);
+      if (fuzzy.length > 0) {
+        const seen = new Set(result.items.map(i => i.id));
+        const extras = fuzzy.filter(f => !seen.has(f.id));
+        result.items = [...result.items, ...extras];
+        result.fuzzyHits = extras.length;
+      }
+    }
+
+    // Если TMDB недоступен — отдаём локальный каталог как фолбэк
+    if (result.error || result.items.length === 0) {
+      const localItems = query ? searchCatalog(query) : (country ? getByCountry(country) : DRAMAS_CATALOG);
+      res.json({
+        items: localItems.slice(0, 60),
+        total: localItems.length,
+        total_pages: 1,
+        page: 1,
+        source: 'local'
+      });
+      return;
+    }
+
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
+});
 
-  // Подтягиваем постеры из TMDB (ищем по английскому названию для точности)
-  const itemsWithPosters = await Promise.all(
-    results.map(async (item) => {
-      const tmdbData = await getTmdbData(item.title, item.titleEn);
-      return {
-        ...item,
-        poster: item.poster || tmdbData?.poster || null,
-        backdrop: tmdbData?.backdrop || null,
-        rating: item.rating || tmdbData?.rating || null,
-        description: item.description || tmdbData?.description || 'Описание недоступно',
-      };
-    })
-  );
-
-  res.json({ items: itemsWithPosters, total: itemsWithPosters.length });
+// --- Популярные дорамы со всех азиатских стран (главная) ---
+app.get('/api/dramas/popular', async (req, res) => {
+  const { page = 1, pageSize = 20 } = req.query;
+  try {
+    const result = await discoverTmdb({ page: Number(page), pageSize: Math.min(Math.max(Number(pageSize) || 20, 1), 80), sortBy: 'popularity.desc' });
+    res.json(result);
+  } catch (err) {
+    res.json({ items: DRAMAS_CATALOG.slice(0, 20), total: 20, total_pages: 1, page: 1, source: 'local' });
+  }
 });
 
 // --- TMDB прокси: получить постер и данные по названию ---
@@ -142,9 +167,9 @@ app.get('/api/drama/:id', async (req, res) => {
   res.json({ ...local, ...tmdbData, id: local.id });
 });
 
-// --- Жанры и страны из каталога ---
+// --- Жанры и страны из справочников TMDB ---
 app.get('/api/dramas/filters', (req, res) => {
-  res.json({ genres: getAllGenres(), countries: getAllCountries() });
+  res.json({ genres: getTmdbGenres(), countries: getTmdbCountries() });
 });
 
 // --- АГРЕГАТОР: собрать ВСЕ дорамы со всех сайтов ---
@@ -233,6 +258,74 @@ app.get('/api/proxy', async (req, res) => {
   }
 });
 
+// --- Извлечение прямого потока (сервер сам открывает страницу в headless Chromium) ---
+app.get('/api/player/stream', async (req, res) => {
+  const { url } = req.query;
+  if (!url) return res.status(400).json({ error: 'url required' });
+  try {
+    const { extractStream } = await import('./stream-extract.js');
+    const result = await extractStream(url, { referer: new URL(url).origin, timeoutMs: 40000 });
+    if (!result.streamUrl) return res.status(404).json({ error: result.error || 'no_stream_found' });
+    res.json({ streamUrl: result.streamUrl, type: result.type, title: result.title });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- Прокси прямого видеопотока (ТВ тянет только отсюда, CDN не трогает) ---
+app.get('/api/stream-proxy', async (req, res) => {
+  const { url } = req.query;
+  if (!url) return res.status(400).json({ error: 'url required' });
+  try {
+    const upstream = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+        'Referer': req.headers.referer || new URL(url).origin + '/',
+        'Origin': new URL(url).origin,
+        'Range': req.headers.range || 'bytes=0-'
+      },
+      redirect: 'follow'
+    });
+    const ct = upstream.headers.get('content-type');
+    if (ct) res.set('Content-Type', ct);
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Cache-Control', 'public, max-age=3600');
+    const cr = upstream.headers.get('content-range');
+    if (cr) res.set('Content-Range', cr);
+    res.status(upstream.status);
+    upstream.body.pipe(res);
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
+// --- Резолв дорамы → точная страница на источнике (для плеера в iframe) ---
+app.get('/api/player/resolve', async (req, res) => {
+  const { title, originalTitle, year } = req.query;
+  if (!title && !originalTitle) return res.status(400).json({ error: 'title or originalTitle required' });
+
+  try {
+    const result = await resolvePlayer({ title, originalTitle, year });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- Поиск дорамы по ВСЕМ источникам сразу (для редких дорам) ---
+app.get('/api/player/search', async (req, res) => {
+  const { q } = req.query;
+  if (!q) return res.status(400).json({ error: 'Query required' });
+
+  try {
+    const { searchAllSources } = await import('./player-resolve.js');
+    const results = await searchAllSources(q);
+    res.json({ query: q, results });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // --- Health check ---
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
@@ -244,6 +337,8 @@ app.get('*', (req, res) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
+  // В фоне собираем индекс для нечёткого поиска
+  ensureIndex();
   console.log(`\n  ╔══════════════════════════════════════╗`);
   console.log(`  ║    Drama TV for VIDAA is running!    ║`);
   console.log(`  ╠══════════════════════════════════════╣`);

@@ -7,32 +7,51 @@
 const API_BASE = window.location.origin;
 
 const apiClient = {
-  // Получить ВСЕ дорамы из локального каталога (быстро, без интернета)
-  async getAllDramas() {
-    const resp = await fetch(`${API_BASE}/api/dramas`);
+  // Каталог из TMDB с фильтрами и постранично
+  async getDiscover({ country = null, genre = null, page = 1, pageSize = 40, query = null, sort = null } = {}) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (country) params.set('country', country);
+    if (genre && genre !== 'all') params.set('genre', genre);
+    if (query) params.set('query', query);
+    if (sort) params.set('sort', sort);
+    const resp = await fetch(`${API_BASE}/api/dramas?${params}`);
     const data = await resp.json();
-    return (data.items || []).map(normalizeDrama);
+    return {
+      items: (data.items || []).map(normalizeDrama),
+      total: data.total || 0,
+      totalPages: data.total_pages || 1,
+      page: data.page || 1,
+      source: data.source || 'tmdb'
+    };
   },
 
-  // Поиск по локальному каталогу
-  async search(query) {
-    const resp = await fetch(`${API_BASE}/api/dramas?query=${encodeURIComponent(query)}`);
+  // Популярные дорамы со всех стран (главная)
+  async getPopular(page = 1) {
+    const resp = await fetch(`${API_BASE}/api/dramas/popular?page=${page}`);
     const data = await resp.json();
-    return (data.items || []).map(normalizeDrama);
+    return {
+      items: (data.items || []).map(normalizeDrama),
+      totalPages: data.total_pages || 1,
+      page: data.page || 1
+    };
+  },
+
+  // Поиск (ищет в TMDB)
+  async search(query) {
+    const result = await this.getDiscover({ query, page: 1 });
+    return result.items;
   },
 
   // Фильтр по жанру
-  async getByGenre(genre) {
-    const resp = await fetch(`${API_BASE}/api/dramas?genre=${encodeURIComponent(genre)}`);
-    const data = await resp.json();
-    return (data.items || []).map(normalizeDrama);
+  async getByGenre(genre, page = 1) {
+    const result = await this.getDiscover({ genre, page });
+    return result.items;
   },
 
   // Фильтр по стране
-  async getByCountry(country) {
-    const resp = await fetch(`${API_BASE}/api/dramas?country=${encodeURIComponent(country)}`);
-    const data = await resp.json();
-    return (data.items || []).map(normalizeDrama);
+  async getByCountry(country, page = 1) {
+    const result = await this.getDiscover({ country, page });
+    return result.items;
   },
 
   // Получить все жанры и страны для фильтров
@@ -41,45 +60,75 @@ const apiClient = {
     return resp.json();
   },
 
-  // Получить дораму по ID
+  // Получить дораму по TMDB-ид
   async getById(id) {
-    const all = await this.getAllDramas();
-    return all.find(d => d.id === id) || null;
+    const num = String(id).replace(/^tmdb:/, '');
+    const resp = await fetch(`${API_BASE}/api/tmdb/${num}`);
+    const d = await resp.json();
+    if (!d || d.title === undefined) return null;
+    return {
+      id: `tmdb:${num}`,
+      tmdbId: Number(num),
+      title: d.title,
+      originalTitle: d.originalTitle || '',
+      description: d.description || 'Описание недоступно',
+      poster: d.poster,
+      backdrop: d.backdrop,
+      rating: d.rating,
+      year: String(d.year || ''),
+      country: d.country || '',
+      genres: d.genres || [],
+      source: 'tmdb'
+    };
+  },
+
+  // Поиск дорамы по ВСЕМ источникам сразу (для редких дорам)
+  async searchSources(query) {
+    const resp = await fetch(`${API_BASE}/api/player/search?q=${encodeURIComponent(query)}`);
+    const data = await resp.json();
+    return data.results || [];
   },
 
   // --- Player links ---
-  // Получить ссылки на русские источники с озвучкой
+  // Резолв дорамы → точная страница на источнике (для встраивания в iframe)
+  async resolvePlayer(show) {
+    const params = new URLSearchParams();
+    if (show.title) params.set('title', show.title);
+    if (show.originalTitle) params.set('originalTitle', show.originalTitle);
+    if (show.year) params.set('year', show.year);
+    try {
+      const resp = await fetch(`${API_BASE}/api/player/resolve?${params}`);
+      return resp.json();
+    } catch {
+      return { sources: [], best: null };
+    }
+  },
+
+  // Фолбэк-ссылки: поиск на сайтах по названию (если резолв не нашёл)
   getPlayerLinks(show) {
-    const title = show.title || '';
+    const title = show.originalTitle || show.title || '';
     const encodedTitle = encodeURIComponent(title);
     const links = [];
 
     // Rezka (лучший источник дорам с русской озвучкой)
     links.push({
-      name: '📺 Rezka',
+      name: '🔍 Rezka — поиск',
       url: `https://rezka.ag/search/?do=search&subaction=search&q=${encodedTitle}`,
       type: 'rezka'
     });
 
     // HDRezka
     links.push({
-      name: '📹 HDRezka',
+      name: '🔍 HDRezka — поиск',
       url: `https://hdrezka.sh/search/?do=search&subaction=search&q=${encodedTitle}`,
       type: 'hdrezka'
     });
 
     // KinoGo
     links.push({
-      name: '🎥 KinoGo',
+      name: '🔍 KinoGo — поиск',
       url: `https://kinogo.fm/search/${encodedTitle}`,
       type: 'kinogo'
-    });
-
-    // Kodik (плеер-агрегатор)
-    links.push({
-      name: '🎬 Kodik',
-      url: `https://kodik.info/search/${encodedTitle}`,
-      type: 'kodik'
     });
 
     // IVI (российский стриминг)
@@ -111,8 +160,9 @@ const apiClient = {
 function normalizeDrama(d) {
   return {
     id: d.id,
+    tmdbId: d.tmdbId || null,
     title: d.title,
-    originalTitle: d.titleEn || '',
+    originalTitle: d.originalTitle || d.titleEn || '',
     description: d.description || 'Описание недоступно',
     poster: d.poster || null,
     backdrop: d.backdrop || null,
@@ -122,7 +172,7 @@ function normalizeDrama(d) {
     genres: d.genres || [],
     source: d.source || 'local',
     playerUrl: d.playerUrl || null,
-    isLocal: true,
+    isLocal: (d.source || 'local') === 'local',
   };
 }
 

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { load } from 'cheerio';
 import { fetchPage } from '../http-client.js';
 
 const router = Router();
@@ -7,6 +8,31 @@ const router = Router();
 // It provides an API for getting direct stream URLs
 
 const KODIK_BASE = 'https://kodik.info';
+
+// Поиск на Kodik (резолв страницы с плеером)
+router.get('/search', async (req, res) => {
+  const { q } = req.query;
+  if (!q) return res.status(400).json({ error: 'Query required' });
+
+  try {
+    const html = await fetchPage(`${KODIK_BASE}/search?q=${encodeURIComponent(q)}`, {
+      'Referer': KODIK_BASE + '/'
+    });
+    const $ = load(html);
+    const results = [];
+    $('a[href*="/serial/"], a[href*="/film/"]').each((i, el) => {
+      const $el = $(el);
+      const href = $el.attr('href');
+      const title = $el.find('img').attr('alt') || $el.attr('title') || $el.text().trim();
+      if (href && title) {
+        results.push({ name: 'Kodik', title: title.trim(), url: href.startsWith('http') ? href : KODIK_BASE + href });
+      }
+    });
+    res.json(results);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // Resolve Kodik player URL to direct stream
 router.get('/resolve', async (req, res) => {

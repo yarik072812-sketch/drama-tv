@@ -257,6 +257,25 @@ body.debug {
   padding: 10px 0;
 }
 
+.btn-load-more {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 12px auto;
+  padding: 12px 32px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.btn-load-more:hover,
+.btn-load-more.focused {
+  transform: scale(1.04);
+  filter: brightness(1.12);
+}
+
 .card {
   width: var(--card-width);
   min-width: var(--card-width);
@@ -598,14 +617,15 @@ body.debug {
 }
 
 /* ==============================
-   PLAYER SCREEN
+   PLAYER SCREEN — компактный плеер
    ============================== */
 .player-view {
   width: 100%;
-  height: 100%;
+  height: 100vh;
   display: flex;
   flex-direction: column;
   padding: 0;
+  background: #000;
 }
 
 .player-wrapper {
@@ -616,6 +636,19 @@ body.debug {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 24px;
+}
+
+/* iframe плеера — уменьшенный, с рамкой-отступом вокруг */
+#player-iframe {
+  width: 100%;
+  max-width: 1100px;
+  height: 100%;
+  max-height: 62vh;
+  border: none;
+  border-radius: 12px;
+  background: #000;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.6);
 }
 
 #video-player {
@@ -632,6 +665,7 @@ body.debug {
   color: var(--text-muted);
   text-align: center;
   padding: 40px;
+  height: 100%;
 }
 
 .player-placeholder-icon {
@@ -649,10 +683,11 @@ body.debug {
   color: var(--text-muted) !important;
 }
 
+/* Панель управления — снизу, компактная, НЕ абсолютная (не перекрывает видео) */
 .player-controls-bar {
   display: flex;
   gap: 12px;
-  padding: 12px 40px;
+  padding: 12px 24px;
   background: var(--bg-secondary);
   overflow-x: auto;
 }
@@ -1120,4 +1155,37 @@ body.debug {
 /* Hidden utility */
 .hidden {
   display: none !important;
+}
+
+/* ==============================
+   CARD BADGES (озвучка / субтитры)
+   ============================== */
+.card-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  z-index: 5;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+
+.badge-voice {
+  background: rgba(34, 197, 94, 0.92);
+  color: #fff;
+}
+
+.badge-sub {
+  background: rgba(59, 130, 246, 0.92);
+  color: #fff;
+}
+
+/* Кнопка выхода из полного экрана плеера — мини, чтобы не мешала */
+.player-view .player-controls-bar .btn-control {
+  font-size: 16px;
+  padding: 8px 16px;
 }

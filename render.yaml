@@ -1,0 +1,19 @@
+# Render deployment config
+# Free tier: 512MB RAM, но Chromium стартует. Для памяти Chromium запускается
+# с минимальными флагами (см. server/stream-extract.js).
+services:
+  - type: web
+    name: drama-tv
+    runtime: node
+    plan: free
+    region: frankfurt   # ближе к Украине, лучше связь с CDN дорам
+    buildCommand: npm install && npx playwright install --with-deps chromium
+    startCommand: npm start
+    healthCheckPath: /api/health
+    # Холодный старт: сервер засыпает после 15 мин простоя.
+    # Первый запрос к ТВ будет ждать ~30-60с прогрева.
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
