@@ -15,17 +15,18 @@ class PlayerManager {
     this.seasons = [];
     this.episodes = [];
     this.episodeIndex = 0;
+    this._playerReady = false;
 
-    this.initPlayer();
     this.bindControls();
   }
 
-  initPlayer() {
+  // Ленивая инициализация video.js — ТОЛЬКО при первом play,
+  // чтобы пустой плеер не перекрывал плейсхолдер на старте.
+  ensurePlayer() {
+    if (this._playerReady) return this.player;
     const videoEl = document.getElementById('video-player');
-
-    // Если нет элемента video-player (основной плеер через iframe), просто выходим
-    if (!videoEl) return;
-
+    if (!videoEl) return null;
+    videoEl.style.display = 'none'; // скрыт, пока нет видео
     this.player = videojs(videoEl, {
       html5: {
         vhs: {
@@ -56,14 +57,14 @@ class PlayerManager {
       },
       playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2],
       preload: 'auto',
-      fluid: true,
+      fluid: false,
+      width: 960,
+      height: 540,
       language: 'ru'
     }, () => {
-      // Player ready
       this.player.addClass('vjs-drama-theme');
     });
 
-    // Handle player errors
     this.player.on('error', () => {
       const error = this.player.error();
       if (error) {
@@ -72,10 +73,10 @@ class PlayerManager {
       }
     });
 
-    // Auto-advance to next episode
-    this.player.on('ended', () => {
-      this.playNext();
-    });
+    this.player.on('ended', () => this.playNext());
+
+    this._playerReady = true;
+    return this.player;
   }
 
   bindControls() {

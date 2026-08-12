@@ -25,7 +25,12 @@ app.use(express.json());
 
 // --- Static client (resolve relative to this file's location) ---
 const CLIENT_DIR = join(__dirname, '..', 'client');
-app.use(express.static(CLIENT_DIR));
+// no-cache: чтобы ТВ всегда тянуло свежий app.js/css (без битых кэшей)
+app.use(express.static(CLIENT_DIR, {
+  setHeaders: (res) => {
+    res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+  }
+}));
 
 // --- Source routers ---
 app.use('/api/rezka', rezkaRouter);

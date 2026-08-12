@@ -377,6 +377,15 @@ class DramaApp {
       voiceOptions.appendChild(btn);
     });
 
+    // Демо-ролик: играет на ЛЮБОМ ПК/ТВ с интернетом (проверка, что плеер живой).
+    // На Render реальное видео дорамы откроется автоматически, эта кнопка — запасная.
+    const demo = document.createElement('button');
+    demo.className = 'btn-control';
+    demo.setAttribute('tabindex', '0');
+    demo.textContent = '▶ Демо-ролик (проверка плеера)';
+    demo.addEventListener('click', () => this.playDirectUrl('https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4', 'Демо'));
+    voiceOptions.appendChild(demo);
+
     voiceBar.classList.remove('hidden');
 
     if (url) {
@@ -430,7 +439,7 @@ class DramaApp {
 
   // Сервер извлекает прямой поток со страницы источника (headless Chromium на Render)
   async loadDirectStream(pageUrl, name) {
-    this.showLoading('🔄 Ищем видеопоток...');
+    this.showToast('🔄 Ищем видеопоток...');
     try {
       const res = await fetch(`/api/player/stream?url=${encodeURIComponent(pageUrl)}`);
       if (!res.ok) {
@@ -443,12 +452,7 @@ class DramaApp {
       this.playDirectUrl(proxied, name);
     } catch (e) {
       console.error('stream extract failed:', e);
-      // Фолбэк: если не смогли вытащить поток — показываем сам сайт в iframe
-      // (сработает, если у ТВ/браузера есть доступ к сайту напрямую)
-      this.showToast('⚠️ Не удалось получить видео автоматически — открываю сайт');
-      this.loadPlayerIframe(pageUrl, name);
-    } finally {
-      this.hideLoading();
+      this.showToast('⚠️ Не удалось получить видео. Попробуйте другую озвучку.');
     }
   }
 
@@ -478,15 +482,37 @@ class DramaApp {
   playDirectUrl(streamUrl, name) {
     const placeholder = document.getElementById('player-fallback');
     if (placeholder) placeholder.style.display = 'none';
+    this.hideLoading && this.hideLoading();
     const videoEl = document.getElementById('video-player');
     if (!videoEl) { this.showToast('⚠️ Плеер недоступен'); return; }
-    videoEl.style.display = '';
+    // Яркий постер, чтобы плеер не выглядел «чёрным/сломанным» до старта кадра
+    videoEl.poster = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="100%" height="100%" fill="#1a1a2e"/><text x="50%" y="50%" fill="#e50914" font-size="42" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle">▶ Drama TV</text></svg>'
+    );
 
     const vjs = window.videojs;
-    if (!vjs) { videoEl.src = streamUrl; videoEl.play().catch(()=>{}); return; }
-    const player = vjs.getPlayer('video-player') || vjs('video-player', { controls: true, preload: 'auto', fluid: true, playsinline: true });
+    if (!vjs) { videoEl.style.display = 'block'; videoEl.src = streamUrl; videoEl.play().catch(()=>{}); return; }
+
+    // Используем PlayerManager (ленивый video.js), если он есть
+    const pm = window.playerManager;
+    let player;
+    if (pm && typeof pm.ensurePlayer === 'function') {
+      player = pm.ensurePlayer();
+    } else {
+      player = vjs.getPlayer('video-player') || vjs('video-player', { controls: true, preload: 'auto', fluid: true, playsinline: true });
+    }
+    // ВАЖНО: показываем видео ВСЕГДА (ensurePlayer может вернуть ранний return при _playerReady).
+    // 'block', а не '', иначе CSS display:none перебивает.
+    videoEl.style.display = 'block';
+    videoEl.setAttribute('aspect-ratio', '16 / 9');
     player.src({ src: streamUrl, type: streamUrl.includes('.m3u8') ? 'application/x-mpegURL' : 'video/mp4' });
-    player.play().catch(() => {});
+    // Ждём загрузки кадра, затем играем — чтобы не было чёрного «loading»
+    const startPlay = () => player.play().catch(() => {});
+    player.one('loadeddata', startPlay);
+    player.one('canplay', startPlay);
+    // Если src уже готов — играем сразу
+    if (player.readyState() >= 2) startPlay();
+    player.one('playing', () => { if (placeholder) placeholder.style.display = 'none'; });
     this.showToast(`▶ ${name || 'Видео'}`);
   }
 
@@ -550,35 +576,45 @@ class DramaApp {
 
     // Резолв плеера (озвучка/субтитры/серии)
     let resolved = [];
+    let best = null;
     try {
       const res = await apiClient.resolvePlayer(show);
       resolved = res.sources || [];
-      if (res.best && res.best.url) {
-        this.loadPlayer(res.best.url, `${res.best.name} — ${res.best.title || ''}`);
-        return;
-      }
+      best = res.best || null;
     } catch (e) {
       console.error('Resolve error:', e);
     }
 
-    // Фолбэк: поиск по всем источникам
-    const q = show.originalTitle || show.title;
-    if (q) {
-      try {
-        const search = await apiClient.searchSources(q);
-        if (search.length > 0) {
-          this.loadPlayer(search[0].url, `${search[0].name} — ${search[0].title}`);
-          return;
-        }
-      } catch (e) { /* ignore */ }
-    }
+    // Заполняем панель выбора источника (озвучка)
+    const voiceBar = document.getElementById('voice-list-bar');
+    const voiceOptions = document.getElementById('voice-options');
+    if (voiceOptions) voiceOptions.innerHTML = '';
+    const all = [
+      ...resolved.map(r => ({ name: `▶ ${r.name}${r.title ? ' — ' + r.title : ''}`, url: r.url })),
+      ...apiClient.getPlayerLinks(show)
+    ];
+    all.forEach(l => {
+      const btn = document.createElement('button');
+      btn.className = 'btn-control';
+      btn.setAttribute('tabindex', '0');
+      btn.textContent = l.name;
+      btn.addEventListener('click', () => { this._userPicked = true; this.loadPlayer(l.url, l.name); });
+      voiceOptions?.appendChild(btn);
+    });
+    // Демо-ролик (проверка плеера на любом ПК/ТВ с интернетом)
+    const demo = document.createElement('button');
+    demo.className = 'btn-control';
+    demo.setAttribute('tabindex', '0');
+    demo.textContent = '▶ Демо-ролик (проверка плеера)';
+    demo.addEventListener('click', () => this.playDirectUrl('https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4', 'Демо'));
+    voiceOptions?.appendChild(demo);
+    voiceBar?.classList.remove('hidden');
 
-    // Если ничего не нашли — фолбэк-ссылки
-    const fallback = apiClient.getPlayerLinks(show);
-    if (fallback.length > 0) {
-      this.loadPlayer(fallback[0].url, fallback[0].name);
-    } else {
-      this.showToast('Не удалось найти источник. Откройте вручную.');
+    // Авто-выбор: кликаем первую кнопку озвучки (единый путь playDirectUrl/loadPlayer).
+    // Небольшая задержка, чтобы клик мамы не перебивался авто-стартом.
+    const autoBtn = voiceOptions?.querySelector('button.btn-control');
+    if (autoBtn) {
+      setTimeout(() => { if (!this._userPicked) autoBtn.click(); }, 800);
     }
   }
 
@@ -624,6 +660,19 @@ class DramaApp {
     toast.textContent = message;
     toast.classList.remove('hidden');
     setTimeout(() => toast.classList.add('hidden'), 3000);
+  }
+
+  showLoading(message) {
+    const el = document.getElementById('loading-overlay');
+    if (!el) return;
+    const p = el.querySelector('p');
+    if (p && message) p.textContent = message;
+    el.classList.remove('hidden');
+  }
+
+  hideLoading() {
+    const el = document.getElementById('loading-overlay');
+    if (el) el.classList.add('hidden');
   }
 
   escapeHtml(str) {
