@@ -327,6 +327,15 @@ class DramaApp {
       if (iframe?.requestFullscreen) iframe.requestFullscreen();
       else if (iframe?.webkitRequestFullscreen) iframe.webkitRequestFullscreen();
     });
+    document.getElementById('btn-select-voice-player')?.addEventListener('click', () => {
+      const bar = document.getElementById('voice-list-bar');
+      if (!bar) return;
+      if (this._lastSources && this._lastSources.length) {
+        this.showSourcePicker(this._lastSources, this.currentDrama);
+      } else {
+        bar.classList.toggle('hidden');
+      }
+    });
   }
 
   async openPlayer(url = null, name = null) {
@@ -577,46 +586,68 @@ class DramaApp {
     return card;
   }
 
-  // Открыть плеер: клик → сервер извлекает поток источника и играет через прокси
+  // Клик по карточке -> выбор сайта (озвучка/источник) -> iframe с этим сайтом
   async openPlayerForShow(show) {
     this.currentDrama = show;
     this.switchScreen('player');
     this.showToast(`🎬 ${show.title}`);
 
-    let best = null, all = [];
+    let sources = [];
     try {
       const res = await apiClient.resolvePlayer(show);
-      best = res.best || null;
-      all = Array.isArray(res.sources) ? res.sources : (Array.isArray(res.all) ? res.all : []);
+      sources = Array.isArray(res.sources) ? res.sources : (res.best ? [res.best] : []);
     } catch (e) { console.error('Resolve error:', e); }
 
-    // Собираем список страниц для перебора (best первым), без дублей
-    const pages = [];
-    if (best && best.url) pages.push(best);
-    for (const s of all) {
-      if (s && s.url && !pages.some(p => p.url === s.url)) pages.push(s);
-    }
-
-    if (pages.length === 0) {
-      this.showToast('⚠️ Не удалось найти источник');
+    if (!sources.length) {
+      this.showToast('⚠️ Не удалось найти источники');
       return;
     }
-    this.loadPlayerChain(pages, `${show.title}`);
+    this._lastSources = sources;
+    this.showSourcePicker(sources, show);
   }
 
-  // Перебирает источники, пока видео не начнёт играть (один CDN может быть заблокирован провайдером)
-  loadPlayerChain(pages, title, idx = 0) {
-    if (idx >= pages.length) {
-      this.showToast('⚠️ Видео недоступно: провайдер блокирует источник. Попробуйте позже.');
-      return;
-    }
-    const src = pages[idx];
-    this.showToast(`🔄 Источник ${idx + 1}/${pages.length}: ${src.name || '...'}`);
-    const onFail = () => {
-      // следующий источник через 1.5с
-      setTimeout(() => this.loadPlayerChain(pages, title, idx + 1), 1500);
-    };
-    this.loadPlayer(src.url, `${src.name} — ${title}`, onFail);
+  // Показывает список сайтов, на которых есть дорама. Мама тыкает -> iframe грузит сайт.
+  showSourcePicker(sources, show) {
+    const bar = document.getElementById('voice-list-bar');
+    const list = document.getElementById('voice-options');
+    if (!bar || !list) { this.openSiteInIframe(sources[0].url); return; }
+    list.innerHTML = '';
+    sources.forEach((s) => {
+      const btn = document.createElement('button');
+      btn.className = 'btn-control';
+      btn.textContent = s.name;
+      btn.addEventListener('click', () => {
+        bar.classList.add('hidden');
+        this.openSiteInIframe(s.url);
+      });
+      list.appendChild(btn);
+    });
+    bar.classList.remove('hidden');
+  }
+
+  // Открывает выбранный сайт в iframe внутри приложения
+  openSiteInIframe(siteUrl) {
+    const container = document.getElementById('player-container');
+    const placeholder = document.getElementById('player-fallback');
+    if (placeholder) placeholder.style.display = 'none';
+    const old = container.querySelector('iframe');
+    if (old) old.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'player-iframe';
+    iframe.src = siteUrl;
+    iframe.setAttribute('frameborder', '0');
+    iframe.setAttribute('allowfullscreen', '');
+    iframe.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
+    iframe.style.width = '100%';
+    iframe.style.height = '100%';
+    iframe.style.border = 'none';
+
+    const wrapper = container.querySelector('.player-wrapper');
+    if (wrapper) wrapper.appendChild(iframe);
+    else container.appendChild(iframe);
+
+    this.showToast(`▶ ${siteUrl}`);
   }
 
   // --- Helpers ---
