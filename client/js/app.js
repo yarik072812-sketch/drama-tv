@@ -322,19 +322,10 @@ class DramaApp {
 
   // --- Player ---
   bindPlayerControls() {
-    document.getElementById('btn-select-voice-player')?.addEventListener('click', () => {
-      const bar = document.getElementById('voice-list-bar');
-      bar.classList.toggle('hidden');
-    });
-
     document.getElementById('btn-fullscreen')?.addEventListener('click', () => {
-      const videoEl = document.getElementById('video-player');
-      const vjsPlayer = window.videojs?.getPlayer('video-player');
-      if (vjsPlayer && vjsPlayer.isFullscreen) {
-        vjsPlayer.isFullscreen() ? vjsPlayer.exitFullscreen() : vjsPlayer.requestFullscreen();
-      } else if (videoEl?.requestFullscreen) {
-        videoEl.requestFullscreen();
-      }
+      const iframe = document.getElementById('player-iframe');
+      if (iframe?.requestFullscreen) iframe.requestFullscreen();
+      else if (iframe?.webkitRequestFullscreen) iframe.webkitRequestFullscreen();
     });
   }
 
@@ -568,54 +559,38 @@ class DramaApp {
     return card;
   }
 
-  // Открыть плеер сразу для дорамы (резолв по названию)
-  async openPlayerForShow(show) {
+  // Открыть плеер: клик → сразу сам сайт с дорамой в iframe
+  openPlayerForShow(show) {
     this.currentDrama = show;
     this.switchScreen('player');
-    this.showToast(`🎬 ${show.title} — ищем плеер...`);
+    this.showToast(`🎬 ${show.title}`);
 
-    // Резолв плеера (озвучка/субтитры/серии)
-    let resolved = [];
-    let best = null;
-    try {
-      const res = await apiClient.resolvePlayer(show);
-      resolved = res.sources || [];
-      best = res.best || null;
-    } catch (e) {
-      console.error('Resolve error:', e);
+    const container = document.getElementById('player-container');
+    const placeholder = document.getElementById('player-fallback');
+    if (placeholder) placeholder.style.display = 'none';
+
+    // Ссылка на сайт с дорамой:
+    //  - show.url — прямая страница (если есть),
+    //  - иначе поиск по названию на rezka (сайт с этой дорамой)
+    let siteUrl = show.url;
+    if (!siteUrl) {
+      const q = encodeURIComponent(show.originalTitle || show.title || '');
+      siteUrl = `https://rezka.ag/search/?do=search&subaction=search&q=${q}`;
     }
 
-    // Заполняем панель выбора источника (озвучка)
-    const voiceBar = document.getElementById('voice-list-bar');
-    const voiceOptions = document.getElementById('voice-options');
-    if (voiceOptions) voiceOptions.innerHTML = '';
-    const all = [
-      ...resolved.map(r => ({ name: `▶ ${r.name}${r.title ? ' — ' + r.title : ''}`, url: r.url })),
-      ...apiClient.getPlayerLinks(show)
-    ];
-    all.forEach(l => {
-      const btn = document.createElement('button');
-      btn.className = 'btn-control';
-      btn.setAttribute('tabindex', '0');
-      btn.textContent = l.name;
-      btn.addEventListener('click', () => { this._userPicked = true; this.loadPlayer(l.url, l.name); });
-      voiceOptions?.appendChild(btn);
-    });
-    // Демо-ролик (проверка плеера на любом ПК/ТВ с интернетом)
-    const demo = document.createElement('button');
-    demo.className = 'btn-control';
-    demo.setAttribute('tabindex', '0');
-    demo.textContent = '▶ Демо-ролик (проверка плеера)';
-    demo.addEventListener('click', () => this.playDirectUrl('https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4', 'Демо'));
-    voiceOptions?.appendChild(demo);
-    voiceBar?.classList.remove('hidden');
+    // Удаляем старый iframe, если есть
+    const old = container.querySelector('iframe');
+    if (old) old.remove();
 
-    // Авто-выбор: кликаем первую кнопку озвучки (единый путь playDirectUrl/loadPlayer).
-    // Небольшая задержка, чтобы клик мамы не перебивался авто-стартом.
-    const autoBtn = voiceOptions?.querySelector('button.btn-control');
-    if (autoBtn) {
-      setTimeout(() => { if (!this._userPicked) autoBtn.click(); }, 800);
-    }
+    const iframe = document.createElement('iframe');
+    iframe.id = 'player-iframe';
+    iframe.src = siteUrl;
+    iframe.setAttribute('frameborder', '0');
+    iframe.setAttribute('allowfullscreen', '');
+    iframe.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
+    const wrapper = container.querySelector('.player-wrapper');
+    if (wrapper) wrapper.appendChild(iframe);
+    else container.appendChild(iframe);
   }
 
   // --- Helpers ---
